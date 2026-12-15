@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>名刺AR｜株式会社エムコスミック</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;overflow:hidden}
+#ar{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+#start{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center;background:linear-gradient(160deg,#27407c,#3a5aa0 60%,#6b86c9)}
+#start h1{font-size:20px;margin:0}
+#start p{margin:0;font-size:14px;line-height:1.7;max-width:22em;opacity:.92}
+#go{font:inherit;font-size:17px;font-weight:700;color:#27407c;background:#fff;border:0;border-radius:12px;padding:14px 28px;cursor:pointer}
+#go:focus-visible{outline:3px solid #ffd54a;outline-offset:3px}
+#go[disabled]{opacity:.6}
+#msg{min-height:1.4em;font-size:13px;color:#ffe9a8}
+#guide{position:fixed;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));z-index:4;text-align:center;font-size:14px;padding:0 16px;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8);transition:opacity .4s}
+#guide.hide{opacity:0}
+#vp{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;box-sizing:border-box;background:transparent;pointer-events:none}
+#vp>*{pointer-events:auto}
+#vp[hidden]{display:none}
+.vbox{position:relative;width:min(100%,720px);background:#000;border:3px solid #555;box-shadow:8px 8px 0 #9a9a9a}
+#vv{display:block;width:100%;max-height:68vh;background:#000;object-fit:contain}
+#vclose{position:absolute;top:6px;right:6px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.62);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+#vsound{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.62);color:#fff;font-size:13px;padding:6px 11px;border-radius:15px;pointer-events:none}
+#vmsg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:14px;color:#fff;pointer-events:none}
+#vurl{background:#fff;color:#2a62c4;font-weight:700;font-size:16px;text-decoration:underline;padding:12px 18px;border-radius:12px;word-break:break-all;text-align:center}
+.cssp{width:732px;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
+.cssp .vbox{width:720px;border:6px solid #555;box-shadow:14px 14px 0 #9a9a9a}
+.cssp #vv{max-height:none}
+.cssp #vclose{width:76px;height:76px;font-size:48px;top:12px;right:12px}
+.cssp #vsound{font-size:30px;padding:10px 20px;border-radius:30px;left:14px;bottom:14px}
+.cssp #vmsg{font-size:30px}
+.cssp #vurl{display:block;width:max-content;max-width:100%;margin:34px auto 0;font-size:40px;padding:18px 30px;border-radius:20px}
+#vclose:focus-visible,#vurl:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="ar"></div>
+<div id="vp" hidden>
+  <div class="vbox">
+    <video id="vv" muted loop playsinline webkit-playsinline preload="auto"></video>
+    <button id="vclose" type="button" aria-label="とじる">×</button>
+    <div id="vsound">🔇 タップで音を出す</div>
+    <div id="vmsg"></div>
+  </div>
+  <a id="vurl" href="https://www.mcosmic.co.jp/" target="_blank" rel="noopener">https://www.mcosmic.co.jp/</a>
+</div>
+<div id="guide" class="hide" aria-live="polite">名刺全体が画面に入るようにかざしてください</div>
+<div id="start">
+  <h1>名刺をカメラにかざしてください</h1>
+  <p>スマートフォンのカメラで名刺を映すと、スタッフがごあいさつに登場します。<br>カメラ映像は端末の中だけで処理され、外部には送信されません。</p>
+  <button id="go" type="button">カメラを起動する</button>
+  <div id="msg" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* モジュールが読み込めなかった場合でも、ボタンの反応と原因が分かるようにする */
+(function(){
+  var go=document.getElementById('go'), msg=document.getElementById('msg');
+  msg.textContent='ページを読み込み中です…';
+  go.addEventListener('click',function(){
+    if(window.__arStart){ window.__arStart(); return; }
+    msg.textContent='まだ部品を読み込めていません。数秒待ってからもう一度押してください。改善しない場合は、通信状況かOS/ブラウザのバージョン（iPhoneはiOS 16.4以降が必要）をご確認ください。';
+  });
+  window.addEventListener('error',function(ev){ if(!window.__arStart) msg.textContent='読み込みエラー: '+String(ev.message||ev.target&&ev.target.src||'').slice(0,100); },true);
+  setTimeout(function(){ if(!window.__arStart) msg.textContent='部品の読み込みに時間がかかっています。通信状況を確認するか、iPhoneはiOS 16.4以降・Safariでお試しください。'; },8000);
+})();
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+ "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { MindARThree } from "mindar-image-three";
+import { CSS3DObject } from "three/addons/renderers/CSS3DRenderer.js";
+
+/* ===== 調整用の設定（名刺の横幅を 1 とした大きさ。原点は名刺の中心、右が+x、上が+y） ===== */
+const CFG = {
+  videoSrc: './video.mp4',                 // 再生する動画（arフォルダに video.mp4 を置く。無い間は仮の映像を表示）
+  url: 'https://www.mcosmic.co.jp/',       // タップで開くページ
+  urlText: 'https://www.mcosmic.co.jp/',   // 画面に出す文字
+
+  /* 動画の見せ方
+       'html3d'  = 普通の動画プレイヤーを、名刺の上に3Dで立たせる（カメラ映像も見える・画質もきれい。おすすめ）
+       'overlay' = 画面に重ねる普通のプレイヤー（名刺には追従しない。いちばん確実）
+       '3d'      = 動画を3Dの板に貼る（端末によって映らないことがある） */
+  videoMode: 'html3d',
+
+  /* ★名刺の面に対する、表示板の角度（度）
+       90 = 名刺からまっすぐ立つ / 60 = 少し後ろに倒れる / 30 = 低く寝かせる / 0 = 名刺にぴったり寝る
+       「後ろ」は名刺の上側（読む人から遠い側）。上から見下ろして構えるなら 30〜45 が見やすい */
+  tilt: 35,
+  yaw: 0,                  // 左右の向き（ラジアン）
+  x: 0, y: -0.02,          // 板全体の位置（名刺の中心からのずれ）
+
+  buttonX: -0.19,          // 再生ボタンの横位置（0=名刺の中央。電話ボタンと並べるので左に寄せている）
+  phone: '+81356432313',   // ★電話番号（国際形式。例：03-1234-5678 → '+81312345678'。ハイフンなし）
+  phoneLabel: '電話をかける',
+  phoneX: 0.19,            // 電話ボタンの横位置（動画を開いたあとは、動画の右横に移る）
+  phoneSize: 0.26,         // 電話ボタンの大きさ
+  buttonSize: 0.26,        // 再生ボタンの大きさ
+  videoX: 0,               // 動画の横位置（0=名刺の中央。再生ボタンと同じ場所に切り替わって出る）
+  videoWidth: 0.72,        // 動画の横幅
+
+  /* 名刺を見失ったあと、何秒だけ表示を続けるか。0 = すぐ消す / 1〜1.5 = 一瞬外れても消えない / 999 = ずっと残す */
+  lostGrace: 1.2,
+  smooth: 5                // 追従の強さ（小さいほどブレにくいが、ゆっくり付いてくる。3〜10くらい）
+};
+
+const $ = s => document.querySelector(s);
+const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const easeOutBack = t => { t = Math.min(1, Math.max(0, t)); const c = 1.5; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const FONT = '"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif';
+const cvTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.cv = c; return t; };
+
+/* ---------- 部品の絵（キャンバスで描く） ---------- */
+function drawButton(g, w, h) {            // ミントグリーンの輪＋三角
+  g.clearRect(0, 0, w, h); g.strokeStyle = '#66ff99'; g.fillStyle = '#66ff99'; g.lineWidth = w * .075;
+  g.beginPath(); g.arc(w / 2, h / 2, w * .43, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.moveTo(w * .36, h * .24); g.lineTo(w * .36, h * .76); g.lineTo(w * .79, h * .5); g.closePath(); g.fill();
+}
+function drawLabel(text) { return (g, w, h) => { g.clearRect(0, 0, w, h); g.font = '700 54px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2); g.fillStyle = '#2f3566'; g.fillText(text, w / 2, h / 2); }; }
+function drawUrl(text) { return (g, w, h) => { g.clearRect(0, 0, w, h); g.font = '700 64px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 12; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2 - 6);
+  g.fillStyle = '#3f8fe0'; g.fillText(text, w / 2, h / 2 - 6);
+  const m = g.measureText(text).width; g.fillRect(w / 2 - m / 2, h / 2 + 34, m, 5); }; }
+function drawClose(g, w, h) { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(w / 2, h / 2, w * .48, 0, 7); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = w * .09; g.lineCap = 'round'; g.beginPath(); g.moveTo(w * .32, h * .32); g.lineTo(w * .68, h * .68); g.moveTo(w * .68, h * .32); g.lineTo(w * .32, h * .68); g.stroke(); }
+function drawSound(muted) { return (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(w / 2, h / 2, w * .48, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = w * .06; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(w * .26, h * .42); g.lineTo(w * .38, h * .42); g.lineTo(w * .52, h * .29); g.lineTo(w * .52, h * .71); g.lineTo(w * .38, h * .58); g.lineTo(w * .26, h * .58); g.closePath(); g.fill();
+  if (muted) { g.beginPath(); g.moveTo(w * .62, h * .4); g.lineTo(w * .78, h * .6); g.moveTo(w * .78, h * .4); g.lineTo(w * .62, h * .6); g.stroke(); }
+  else { g.beginPath(); g.arc(w * .55, h / 2, w * .13, -.9, .9); g.stroke(); g.beginPath(); g.arc(w * .55, h / 2, w * .24, -.9, .9); g.stroke(); } }; }
+
+/* ---------- 表示板（再生ボタン → 動画＋URL） ---------- */
+let lastAspect = 16 / 9;
+const panelOpenNow = () => typeof panelOpen !== 'undefined' && panelOpen;
+function buildUI() {
+  const mat = (map, extra = {}) => new THREE.MeshBasicMaterial(Object.assign({ map, transparent: true, depthTest: false }, extra));
+  const plane = (w, h, m, order) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); o.scale.set(w, h, 1); o.renderOrder = order; return o; };
+  const solid = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false });
+  const hit = (w, h) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false })); o.scale.set(w, h, 1); return o; };
+
+  const board = new THREE.Group();                        // 名刺の面から立ち上げる
+  const inner = new THREE.Group(); board.add(inner);
+  const root = new THREE.Group(); inner.add(root);       // 登場時の拡大
+
+  // 再生ボタン
+  const btnG = new THREE.Group(); root.add(btnG);
+  // 3Dの再生ボタン：輪（トーラス）＋角を丸めた三角の立体。ゆっくり左右に回る
+  const S = CFG.buttonSize, mint = new THREE.MeshStandardMaterial({ color: '#66ff99', emissive: '#1f8f4f', emissiveIntensity: .35, roughness: .4, metalness: .1 });
+  const btn = new THREE.Group(); btnG.add(btn);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(S * .43, S * .04, 16, 48), mint); btn.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(S * .43, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .45 })); disc.position.z = -S * .02; btn.add(disc);
+  const tri = new THREE.Shape(); tri.moveTo(-.19, .24); tri.lineTo(-.19, -.24); tri.lineTo(.24, 0); tri.closePath();
+  const triG = new THREE.ExtrudeGeometry(tri, { depth: .07, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 3 });
+  triG.translate(0, 0, -.035); triG.scale(S, S, S);
+  btn.add(new THREE.Mesh(triG, mint));
+  const btnHit = hit(CFG.buttonSize * 1.5, CFG.buttonSize * 1.5); btnG.add(btnHit);
+  const labelOpen = cvTex(512, 96, drawLabel('タップして再生')), labelClose = cvTex(512, 96, drawLabel('とじる'));
+  const labelMat = mat(labelOpen); const label = plane(CFG.buttonSize * 1.5, CFG.buttonSize * 1.5 * 96 / 512, labelMat, 5); btnG.add(label);
+  label.scale.x = CFG.buttonSize * 1.3; label.scale.y = label.scale.x * 96 / 512;
+
+  // 電話ボタン：黒電話の立体。動画を開いても残る
+  const phoneG = new THREE.Group(); root.add(phoneG);
+  const P = CFG.phoneSize;
+  const phone = new THREE.Group(); phoneG.add(phone);
+  const pdisc = new THREE.Mesh(new THREE.CircleGeometry(P * .43, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .45 })); pdisc.position.z = -P * .02; phone.add(pdisc);
+  // 電話：ローポリの黒電話（フラットシェーディングで面を見せる）。ゆっくり左右に回る
+  const ph3 = new THREE.Group(); phone.add(ph3);
+  const body = new THREE.MeshStandardMaterial({ color: '#2b2b30', roughness: .55, metalness: .05, flatShading: true });
+  const bodyLt = new THREE.MeshStandardMaterial({ color: '#4a4a52', roughness: .55, metalness: .05, flatShading: true });
+  const cream = new THREE.MeshStandardMaterial({ color: '#e9e2d0', roughness: .6, flatShading: true });
+  const dark = new THREE.MeshStandardMaterial({ color: '#111114', roughness: .7, flatShading: true });
+  const add = (g, m, x, y, z, parent) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); (parent || pm).add(o); return o; };
+  const pm = new THREE.Group(); ph3.add(pm); pm.position.y = -.1; pm.scale.setScalar(P * 1.45); pm.rotation.x = .4;
+  const baseM = add(new THREE.CylinderGeometry(.24, .36, .22, 4, 1).rotateY(Math.PI / 4), body, 0, 0, 0); baseM.scale.z = .85;   // 先に45度回してから奥行きを縮める（手前の面がまっすぐになる）
+  // ダイヤル：本体の手前の斜めの面に貼り付ける（中の +y が面の外向き、-z が面の上方向）
+  const dialG = new THREE.Group(); pm.add(dialG);
+  dialG.position.set(0, 0, .1803);                              // 手前の面の中心
+  dialG.rotation.x = Math.PI / 2 - Math.atan(.0721 / .22);      // 面の傾きに合わせる
+  dialG.scale.setScalar(.74);                                   // 面からはみ出さない大きさ
+  add(new THREE.CylinderGeometry(.13, .14, .03, 12), bodyLt, 0, .01, 0, dialG);
+  add(new THREE.CylinderGeometry(.05, .05, .02, 10), cream, 0, .035, 0, dialG);
+  for (let i = 0; i < 10; i++) { const t = (i / 10) * Math.PI * 1.7 + .5; add(new THREE.CylinderGeometry(.022, .022, .02, 6), dark, Math.cos(t) * .095, .03, -Math.sin(t) * .095, dialG); }
+  [-.11, .11].forEach(x => add(new THREE.BoxGeometry(.05, .12, .06), body, x, .17, -.02));            // 受話器をのせる出っぱり
+  add(new THREE.BoxGeometry(.46, .06, .075), body, 0, .285, -.02);                                    // 受話器の柄
+  [-.23, .23].forEach(x => {
+    const e = add(new THREE.CylinderGeometry(.075, .058, .13, 6), body, x, .235, -.02); e.rotation.z = x < 0 ? .12 : -.12;
+    add(new THREE.BoxGeometry(.05, .012, .04), cream, x, .3, -.02);                                    // 受話器の端のハイライト
+  });
+  const cord = new THREE.CatmullRomCurve3([[-.25, .22, -.02], [-.38, .1, .02], [-.42, -.08, .08], [-.34, -.16, .16], [-.24, -.1, .2], [-.16, -.04, .18]].map(p => new THREE.Vector3(...p)));
+  for (let i = 0; i <= 14; i++) {                                                                      // コード：小さな六角の輪をならべる
+    const t = i / 14, pt = cord.getPoint(t), tg = cord.getTangent(t);
+    const c = add(new THREE.CylinderGeometry(.03, .03, .022, 6), i % 2 ? body : bodyLt, pt.x, pt.y, pt.z);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg);
+  }
+  const icon = ph3;
+  const phoneHit = hit(P * 1.5, P * 1.5); phoneG.add(phoneHit);
+  const phLabel = plane(P * 1.3, P * 1.3 * 96 / 512, mat(cvTex(512, 96, drawLabel(CFG.phoneLabel))), 5); phoneG.add(phLabel);
+  phLabel.position.set(0, -(P / 2 + .045), 0);
+
+  // 動画パネル（枠＋影＋動画＋音アイコン＋URL）
+  const panelG = new THREE.Group(); root.add(panelG); panelG.visible = false;
+  const shadow = plane(1, 1, solid('#9a9a9a'), 1), frame = plane(1, 1, solid('#555555'), 2);
+  const ph = cvTex(640, 360, () => {});                  // 動画が無いときの仮映像
+  const videoMat = mat(ph, { transparent: false });
+  const videoMesh = plane(1, 1, videoMat, 3);
+  const sndMuted = cvTex(128, 128, drawSound(true)), sndOn = cvTex(128, 128, drawSound(false));
+  const sndMat = mat(sndMuted); const snd = plane(.06, .06, sndMat, 4);
+  const urlMesh = plane(1, 1, mat(cvTex(1024, 128, drawUrl(CFG.urlText))), 5);
+  const videoHit = hit(1, 1), urlHit = hit(1, 1);
+  const closeIcon = plane(.07, .07, mat(cvTex(128, 128, drawClose)), 4), closeHit = hit(.13, .13);
+  panelG.add(shadow, frame, videoMesh, snd, urlMesh, closeIcon, videoHit, urlHit, closeHit);
+
+  function layout(aspect) {
+    const vw = CFG.videoWidth, vh = vw / aspect, urlH = vw * 128 / 1024, gap = .02, pad = .014, base = .02;
+    const cy = base + urlH + gap + vh / 2;
+    panelG.position.set(CFG.videoX, cy, 0);
+    shadow.scale.set(vw + pad * 2, vh + pad * 2, 1); shadow.position.set(.012, -.012, 0);
+    frame.scale.set(vw + pad * 2, vh + pad * 2, 1);
+    videoMesh.scale.set(vw, vh, 1); videoHit.scale.set(vw, vh, 1);
+    snd.position.set(vw / 2 - .045, -vh / 2 + .045, 0);
+    closeIcon.position.set(vw / 2 - .05, vh / 2 - .05, 0); closeHit.position.copy(closeIcon.position);
+    urlMesh.scale.set(vw, urlH, 1); urlMesh.position.set(0, -(vh / 2 + gap + urlH / 2 + pad), 0);
+    urlHit.scale.set(vw, urlH * 1.6, 1); urlHit.position.copy(urlMesh.position);
+    btnG.position.set(CFG.buttonX, cy, 0);
+    phoneG.position.set(panelOpenNow() ? CFG.videoX + vw / 2 + .2 : CFG.phoneX, cy, 0);
+    lastAspect = aspect;
+    label.position.set(0, -(CFG.buttonSize / 2 + .045), 0);
+  }
+  layout(16 / 9);
+  board.position.set(CFG.x, CFG.y, 0);
+  board.rotation.x = THREE.MathUtils.degToRad(CFG.tilt); inner.rotation.y = CFG.yaw;
+  return { board, root, btnG, btn, btnHit, phoneG, phone, ph3, phoneHit, label: labelMat, labelOpen, labelClose, panelG, videoMat, videoHit, urlHit, closeHit, snd: sndMat, sndMuted, sndOn, ph, layout };
+}
+
+/* ---------- 動画 ---------- */
+const overlay = CFG.videoMode === 'overlay', html3d = CFG.videoMode === 'html3d', mode3d = !overlay && !html3d;
+const video = mode3d ? document.createElement('video') : document.getElementById('vv');
+video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
+video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', '');
+if (mode3d) { video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(video); }
+video.src = CFG.videoSrc;
+let videoOK = false, videoNote = '動画を読み込み中…';
+fetch(CFG.videoSrc, { method: 'HEAD', cache: 'no-store' })      // 動画ファイルがあるかの確認（仮映像の表示用）
+  .then(r => { if (!r.ok) videoNote = '動画ファイルが見つかりません（' + r.status + '）'; })
+  .catch(() => { videoNote = '動画の場所を確認できませんでした'; });
+video.addEventListener('loadeddata', () => { videoOK = true; if (ui && video.videoWidth) ui.layout(video.videoWidth / video.videoHeight); });
+video.addEventListener('error', () => { videoOK = false; if (!/見つかりません/.test(videoNote)) videoNote = '動画を再生できません（エラー' + (video.error ? video.error.code : '?') + '）';
+  const m = document.getElementById('vmsg'); m.textContent = videoNote; m.style.display = 'flex'; });
+
+/* ---------- 状態 ---------- */
+let ui = null, vtex = null, vcv = null, vctx = null, panelOpen = false, panelT = 0, popT = 0, clock = 0, muted = true, showing = false;
+let arVisible = false, syncSmooth = () => {}, cssSyncRef = () => {};
+
+function openPanel() {
+  panelOpen = true; panelT = 0; ui.panelG.visible = mode3d; ui.btnG.visible = false; ui.layout(lastAspect);   // 再生ボタンは消えて、動画とURLに切り替わる
+  if (overlay) document.getElementById('vp').hidden = false;
+  video.muted = muted; const p = video.play(); if (p && p.catch) p.catch(() => {});
+}
+function closePanel() {
+  if (!ui) return; panelOpen = false; ui.panelG.visible = false; ui.btnG.visible = true; ui.layout(lastAspect);   // ×で、再生ボタンに戻る
+  if (overlay) document.getElementById('vp').hidden = true;
+  try { video.pause(); video.currentTime = 0; } catch (e) {}
+}
+function toggleSound() {
+  muted = !muted; video.muted = muted;
+  ui.snd.map = muted ? ui.sndMuted : ui.sndOn; ui.snd.needsUpdate = true;
+  document.getElementById('vsound').textContent = muted ? '🔇 タップで音を出す' : '🔊 タップで消音';
+  if (video.paused) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
+}
+function onTap(obj) {
+  if (obj === ui.btnHit) { if (!panelOpen) openPanel(); }
+  else if (obj === ui.phoneHit) { location.href = 'tel:' + CFG.phone; }   // 電話アプリを開く（端末によっては番号入力済みの画面で止まる）
+  else if (obj === ui.closeHit) { closePanel(); }
+  else if (obj === ui.videoHit) { toggleSound(); }
+  else if (obj === ui.urlHit) { window.open(CFG.url, '_blank', 'noopener'); }
+}
+
+function update(dt) {
+  if (!ui) return;
+  clock += dt;
+  if (showing) {
+    popT += dt;
+    ui.root.scale.setScalar(Math.max(.001, easeOutBack(popT / .5)));
+    ui.btn.scale.setScalar(1 + Math.sin(clock * 4) * .05);           // 押してほしいので、ボタンを脈打たせる
+    ui.phone.scale.setScalar(1 + Math.sin(clock * 4 + 1.5) * .05); ui.ph3.rotation.y = Math.sin(clock * 1.5 + 1) * .75; ui.phone.rotation.z = Math.sin(clock * 9) * .12 * Math.max(0, Math.sin(clock * 1.2));   // 受話器がときどきブルッと揺れる
+    ui.btn.rotation.y = Math.sin(clock * 1.5) * .75;                  // ゆっくり左右に回って、立体だと分かるように
+    if (panelOpen && mode3d) {
+      panelT += dt; ui.panelG.scale.setScalar(Math.max(.001, easeOutBack(panelT / .4)));
+      if (videoOK) {
+        // 動画の1コマずつをキャンバスに写して貼る（VideoTextureが真っ黒になる端末でも映る方法）
+        if (!vtex) {
+          const vw = video.videoWidth || 1280, vh = video.videoHeight || 720, sc = Math.min(1, 960 / vw);
+          vcv = document.createElement('canvas'); vcv.width = Math.round(vw * sc); vcv.height = Math.round(vh * sc); vctx = vcv.getContext('2d');
+          vctx.fillStyle = '#000'; vctx.fillRect(0, 0, vcv.width, vcv.height);
+          vtex = new THREE.CanvasTexture(vcv); vtex.colorSpace = THREE.SRGBColorSpace;
+          ui.videoMat.map = vtex; ui.videoMat.needsUpdate = true;
+        }
+        if (video.paused) { const pp = video.play(); if (pp && pp.catch) pp.catch(() => {}); }
+        if (video.readyState >= 2) { vctx.drawImage(video, 0, 0, vcv.width, vcv.height); vtex.needsUpdate = true; }
+      }
+      else {                                                 // 仮映像
+        const c = ui.ph.userData.cv, g = c.getContext('2d'), w = c.width, h = c.height;
+        const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#27407c'); gr.addColorStop(1, '#6b86c9'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(w / 2 + Math.sin(clock * 1.6) * w * .3, h * .3, 34, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 46px ' + FONT; g.fillText(videoNote, w / 2, h * .52);
+        g.font = '500 28px ' + FONT; g.fillText('（' + CFG.videoSrc.replace('./', '') + '）', w / 2, h * .70);
+        ui.ph.needsUpdate = true;
+      }
+    }
+  }
+}
+
+if (overlay || html3d) {   // 普通の動画プレイヤーの操作（動画をタップ＝音の切り替え、×＝とじる）
+  document.getElementById('vv').addEventListener('click', () => toggleSound());
+  document.getElementById('vclose').addEventListener('click', () => closePanel());
+}
+
+/* ---------- MindAR ---------- */
+const msg = $('#msg'), go = $('#go'), guide = $('#guide');
+let mindar = null;
+
+async function start() {
+  go.disabled = true; msg.textContent = '準備しています…';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = 'このブラウザではカメラが使えません。iPhoneはSafari、AndroidはChromeで開いてください（LINE等のアプリ内ブラウザでは使えないことがあります）。';
+    go.disabled = false; return;
+  }
+  try {
+    mindar = new MindARThree({
+      container: $('#ar'), imageTargetSrc: './targets.mind',
+      filterMinCF: 0.0002, filterBeta: 20,      // 小さいほどブレにくい（その分、動きへの追従は少し遅れます）
+      missTolerance: 12, warmupTolerance: 4,    // 見失ったと判断するまでの猶予（フレーム数）
+      uiLoading: 'no', uiScanning: 'no', uiError: 'no'
+    });
+    const { renderer, scene, camera } = mindar;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.3));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(.6, 1, 2); scene.add(sun);
+    const anchor = mindar.addAnchor(0);
+    ui = buildUI();
+    // MindARの位置・向きをそのまま使わず、なめらかに追いかける入れ物に載せる（ブレ対策）
+    const smooth = new THREE.Group(); smooth.visible = false; smooth.add(ui.board); scene.add(smooth);
+    anchor.group.visible = false;
+    // 動画プレイヤー（HTML）を3Dの向きで名刺の上に立たせる：MindARのCSS用シーンに置く（1000px = 名刺の横幅）
+    let cssSync = () => {};
+    if (html3d) {
+      const panelEl = document.createElement('div'); panelEl.className = 'cssp';
+      panelEl.appendChild(document.querySelector('#vp .vbox')); panelEl.appendChild(document.getElementById('vurl'));
+      const cssRoot = new THREE.Group(), cssTilt = new THREE.Group(), cssYaw = new THREE.Group();
+      const cssObj = new CSS3DObject(panelEl); cssObj.visible = false;
+      cssTilt.position.set(CFG.x * 1000, CFG.y * 1000, 0); cssTilt.rotation.x = THREE.MathUtils.degToRad(CFG.tilt); cssYaw.rotation.y = CFG.yaw;
+      cssObj.position.set(CFG.videoX * 1000, 20 + 270, 0);        // 板の下端から、動画とURLの高さの半分だけ上
+      cssYaw.add(cssObj); cssTilt.add(cssYaw); cssRoot.add(cssTilt); mindar.cssScene.add(cssRoot);
+      cssSync = (sm) => {
+        cssRoot.position.copy(sm.position); cssRoot.quaternion.copy(sm.quaternion); cssRoot.scale.copy(sm.scale).multiplyScalar(0.001);
+        cssObj.visible = sm.visible && panelOpen;
+      };
+    }
+    const tp = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3();
+    let fresh = true, lostTime = 0;
+    cssSyncRef = () => cssSync(smooth);
+    syncSmooth = dt => {
+      arVisible = anchor.group.visible;
+      if (!arVisible) {
+        lostTime += dt;
+        if (!fresh && lostTime < CFG.lostGrace) { showing = true; smooth.visible = true; }   // 一瞬のロストは表示を続ける
+        else { if (showing && !overlay) closePanel(); showing = false; smooth.visible = false; fresh = true; }
+        return;
+      }
+      lostTime = 0;
+      anchor.group.matrix.decompose(tp, tq, ts);
+      if (fresh) { smooth.position.copy(tp); smooth.quaternion.copy(tq); smooth.scale.copy(ts); fresh = false; popT = 0; }
+      else { const k = 1 - Math.exp(-dt * CFG.smooth); smooth.position.lerp(tp, k); smooth.quaternion.slerp(tq, k); smooth.scale.lerp(ts, k); }
+      smooth.visible = true; showing = true;
+    };
+
+    // タップ判定
+    // MindARは3D描画の上に別の層（CSS用）を重ねるため、タップは外側の枠（#ar）で受ける
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), dom = renderer.domElement;
+    $('#ar').addEventListener('pointerdown', e => {
+      if (!showing) return;
+      const r = dom.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const targets = (panelOpen ? (mode3d ? [ui.closeHit, ui.urlHit, ui.videoHit] : []) : [ui.btnHit]).concat([ui.phoneHit]);
+      const h = ray.intersectObjects(targets, false)[0];
+      if (h) onTap(h.object);
+    });
+
+    await mindar.start();
+    $('#start').style.display = 'none';
+    guide.classList.remove('hide');
+
+    let last = performance.now();
+    renderer.setAnimationLoop(() => {
+      const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+      update(dt);
+      syncSmooth(dt);
+      guide.classList.toggle('hide', showing);   // 何も表示していないときだけ「名刺をかざしてください」を出す
+      renderer.render(scene, camera);
+      if (html3d) { cssSyncRef(); mindar.cssRenderer.render(mindar.cssScene, camera); }
+    });
+  } catch (e) {
+    console.error(e);
+    go.disabled = false;
+    const name = e && e.name;
+    const detail = ' [' + (name || 'Error') + ': ' + String((e && e.message) || e).slice(0, 80) + ']';
+    msg.textContent = (name === 'NotAllowedError' || /permission|denied/i.test(String(e)))
+      ? 'カメラの使用が許可されていません。ブラウザの設定でカメラを許可してから、もう一度お試しください。'
+      : (name === 'NotFoundError' ? 'カメラが見つかりませんでした。' : '起動できませんでした。通信状況を確認して、もう一度お試しください。') + detail;
+  }
+}
+window.__arStart = start; msg.textContent = '';
+addEventListener('unhandledrejection', ev => { if (!mindar) msg.textContent = '読み込みエラー: ' + String((ev.reason && ev.reason.message) || ev.reason).slice(0, 80); });
+addEventListener('error', ev => { if (!mindar) msg.textContent = '読み込みエラー: ' + String(ev.message).slice(0, 80); });
+</script>
+</body>
+</html>
